@@ -30,7 +30,12 @@ watch([progress, checkResult], (newVal) => {
   state.blockNext = newVal[0].running === true || newVal[1].type === 'Issues checking CSV'
 })
 
+// Only the latest file check or submission may update the shared form.
+let operationId = 0
+
 async function checkCSV() {
+  const id = ++operationId
+  result.value = ''
   progress.running = true
   progress.action = 'Validating your CSV data. This may take a minute...'
 
@@ -44,6 +49,7 @@ async function checkCSV() {
   }
 
   const { valid, errorSummary, crawlErrors: errors } = await validGeoconnexCSV(state.csv)
+  if (id !== operationId) return false
   crawlErrors.value = errors
 
   if (!valid) {
@@ -73,6 +79,7 @@ function overrideError() {
 }
 
 async function submitForm() {
+  const id = ++operationId
   result.value = ''
   progress.running = false
   progress.action = ''
@@ -88,15 +95,20 @@ async function submitForm() {
     progress.running = true
     progress.action = 'Uploading your data to the Geoconnex registry.'
     const submissionResult = await submitData(state.namespace, state.csv, state.readme)
+    if (id !== operationId) return
+    checkResult.type = undefined
     result.value = submissionResult
   } catch (error) {
+    if (id !== operationId) return
     checkResult.type = 'Error submitting data'
     checkResult.description = error instanceof Error ? error.message : String(error)
     checkResult.level = 'error'
     result.value = ''
   } finally {
-    progress.running = false
-    progress.action = ''
+    if (id === operationId) {
+      progress.running = false
+      progress.action = ''
+    }
   }
 }
 </script>
@@ -140,7 +152,7 @@ async function submitForm() {
               required
               show-size
               variant="outlined"
-              @change="checkCSV"
+              @update:model-value="checkCSV"
               class="w-50 mx-auto"
             />
 
@@ -166,7 +178,7 @@ async function submitForm() {
                 icon="$success"
                 title="Data mapping submitted"
                 :text="result"
-                v-if="checkResult.type == null && result && !progress.running"
+                v-else-if="result && !progress.running"
               ></v-alert>
             </v-fade-transition>
 
@@ -217,7 +229,7 @@ async function submitForm() {
                 icon="$success"
                 title="Data Submitted"
                 :text="result"
-                v-if="checkResult.type == null && result && !progress.running"
+                v-else-if="result && !progress.running"
               ></v-alert>
             </v-fade-transition>
 
