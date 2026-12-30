@@ -31,6 +31,7 @@ watch([progress, checkResult], (newVal) => {
 })
 
 async function checkCSV() {
+  result.value = ''
   progress.running = true
   progress.action = 'Validating your CSV data. This may take a minute...'
 
@@ -88,6 +89,7 @@ async function submitForm() {
     progress.running = true
     progress.action = 'Uploading your data to the Geoconnex registry.'
     const submissionResult = await submitData(state.namespace, state.csv, state.readme)
+    checkResult.type = undefined
     result.value = submissionResult
   } catch (error) {
     checkResult.type = 'Error submitting data'
@@ -140,7 +142,7 @@ async function submitForm() {
               required
               show-size
               variant="outlined"
-              @change="checkCSV"
+              @update:model-value="checkCSV"
               class="w-50 mx-auto"
             />
 
@@ -166,7 +168,7 @@ async function submitForm() {
                 icon="$success"
                 title="Data mapping submitted"
                 :text="result"
-                v-if="checkResult.type == null && result && !progress.running"
+                v-else-if="result && !progress.running"
               ></v-alert>
             </v-fade-transition>
 
@@ -217,7 +219,7 @@ async function submitForm() {
                 icon="$success"
                 title="Data Submitted"
                 :text="result"
-                v-if="checkResult.type == null && result && !progress.running"
+                v-else-if="result && !progress.running"
               ></v-alert>
             </v-fade-transition>
 
